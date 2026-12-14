@@ -1,53 +1,69 @@
 using event_management_edu.Models;
 using event_management_edu.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using System.Net;
 
 namespace event_management_edu.Controllers;
 
 [ApiController]
-[Route("[controller]")]
-public class EventsController(IEventsService eventBindingService) : ControllerBase
+[Route("events")]
+public class EventsController(IEventsService eventsService) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(typeof(ApiResult<List<Event>>), StatusCodes.Status200OK)]
     public IActionResult GetEvents()
     {
-        return Ok(eventBindingService.GetEvents());
+        return Ok(ApiResults.Ok(eventsService.GetEvents()));
     }
 
     [HttpGet("{id}")]
+    [ProducesResponseType(typeof(ApiResult<Event>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status404NotFound)]
     public IActionResult GetEvent(int id)
     {
-        var curEvent = eventBindingService.GetEvent(id);
+        var curEvent = eventsService.GetEvent(id);
         if (curEvent == null)
         {
-            return NotFound($"Событие с ID {id} не найдено");
+            return NotFound(ApiResults.Fail(HttpStatusCode.NotFound, $"Событие с ID {id} не найдено"));
         }
 
-        return Ok(curEvent);
+        return Ok(ApiResults.Ok(curEvent));
     }
 
     [HttpPost]
-    public IActionResult AddEvent([FromBody] Event newEvent)
+    [ProducesResponseType(typeof(ApiResult<Event>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResult<Dictionary<string, string[]>>), StatusCodes.Status400BadRequest)]
+    public IActionResult AddEvent([FromBody] EventRequest request)
     {
-        var addedEvent = eventBindingService.AddEvent(newEvent);
+        var addedEvent = eventsService.AddEvent(request.ToEvent(0));
 
-        return CreatedAtAction(nameof(GetEvent), new { id = addedEvent.Id }, addedEvent);
+        return CreatedAtAction(nameof(GetEvent), new { id = addedEvent.Id }, ApiResults.Created(addedEvent));
     }
 
     [HttpPut("{id}")]
-    public IActionResult ChangeEvent(int id, [FromBody] Event newEvent)
+    [ProducesResponseType(typeof(ApiResult<Event>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResult<Dictionary<string, string[]>>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status404NotFound)]
+    public IActionResult ChangeEvent(int id, [FromBody] EventRequest request)
     {
-        var changedEvent = eventBindingService.ChangeEvent(id, newEvent);
+        var changedEvent = eventsService.ChangeEvent(id, request.ToEvent(id));
 
-        return Ok(changedEvent);
+        if (changedEvent is null)
+        {
+            return NotFound(ApiResults.Fail(HttpStatusCode.NotFound, $"Событие с ID {id} не найдено"));
+        }
+
+        return Ok(ApiResults.Ok(changedEvent));
     }
 
     [HttpDelete("{id}")]
-    public IActionResult Delete(int id)
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status404NotFound)]
+    public IActionResult DeleteEvent(int id)
     {
-        if (!eventBindingService.RemoveEvent(id))
+        if (!eventsService.RemoveEvent(id))
         {
-            return NotFound($"Событие с ID {id} не найдено");
+            return NotFound(ApiResults.Fail(HttpStatusCode.NotFound, $"Событие с ID {id} не найдено"));
         }
 
         return NoContent();

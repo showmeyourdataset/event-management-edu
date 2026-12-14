@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace event_management_edu.Models;
 
 /// <summary>
@@ -10,13 +8,11 @@ public class Event(int id, string title, string? description, DateTime startAt, 
     /// <summary>
     /// Идентификатор
     /// </summary>
-    [Required(ErrorMessage = $"{nameof(Id)} is required")]
     public int Id { get; } = id;
 
     /// <summary>
     /// Наименование
     /// </summary>
-    [Required(ErrorMessage = $"{nameof(Title)} is required")]
     public string Title { get; } = title;
 
     /// <summary>
@@ -27,13 +23,11 @@ public class Event(int id, string title, string? description, DateTime startAt, 
     /// <summary>
     /// Дата начала
     /// </summary>
-    [Required(ErrorMessage = $"{nameof(StartAt)} is required")]
     public DateTime StartAt { get; } = startAt;
 
     /// <summary>
     /// Дата окончания
     /// </summary>
-    [Required(ErrorMessage = $"{nameof(EndAt)} is required")]
     public DateTime EndAt { get; } = endAt;
 
     public override int GetHashCode() => Id.GetHashCode();

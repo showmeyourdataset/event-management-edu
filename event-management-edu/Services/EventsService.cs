@@ -5,50 +5,56 @@ namespace event_management_edu.Services;
 
 public class EventsService : IEventsService
 {
-    private static Dictionary<int, Event> Events { get; } = [];
+    private static readonly Dictionary<int, Event> Events = [];
+    private static readonly object Sync = new();
+    private static int _nextId;
 
     public List<Event> GetEvents()
     {
-        return [.. Events.Select(x => x.Value)];
+        lock (Sync)
+        {
+            return [.. Events.Values];
+        }
     }
 
     public Event? GetEvent(int id)
     {
-        return Events.GetValueOrDefault(id, null);
+        lock (Sync)
+        {
+            return Events.GetValueOrDefault(id);
+        }
     }
 
     public Event AddEvent(Event newEvent)
     {
-        var id = Events.Count;
-        return AddEvent(id, newEvent.Title, newEvent.Description, newEvent.StartAt, newEvent.EndAt);
-    }
+        lock (Sync)
+        {
+            var id = ++_nextId;
+            var addedEvent = new Event(id, newEvent.Title, newEvent.Description, newEvent.StartAt, newEvent.EndAt);
+            Events[id] = addedEvent;
 
-    private Event AddEvent(int id, string title, string? description, DateTime startAt, DateTime endAt)
-    {
-        var addedEvent = new Event(id, title, description, startAt, endAt);
-        Events[id] = addedEvent;
-
-        return addedEvent;
+            return addedEvent;
+        }
     }
 
     public Event? ChangeEvent(int id, Event newEvent)
     {
-        if (!Events.TryGetValue(id, out _))
-            return null;
+        lock (Sync)
+        {
+            if (!Events.ContainsKey(id))
+                return null;
 
-        var changedEvent = new Event(id, newEvent.Title, newEvent.Description, newEvent.StartAt, newEvent.EndAt);
-        Events[id] = changedEvent;
-        return changedEvent;
+            var changedEvent = new Event(id, newEvent.Title, newEvent.Description, newEvent.StartAt, newEvent.EndAt);
+            Events[id] = changedEvent;
+            return changedEvent;
+        }
     }
 
     public bool RemoveEvent(int id)
     {
-        if (Events.TryGetValue(id, out var _))
+        lock (Sync)
         {
-            Events.Remove(id);
-            return true;
+            return Events.Remove(id);
         }
-
-        return false;
     }
 }
