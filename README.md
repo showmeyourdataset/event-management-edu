@@ -45,15 +45,50 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project event-management-edu --n
 
 ## Эндпоинты
 
-| Метод  | Путь         | Успех                    | Ошибки   |
-|--------|--------------|--------------------------|----------|
-| GET    | `/events`      | 200, массив событий      | —        |
-| GET    | `/events/{id}` | 200, событие             | 404      |
-| POST   | `/events`      | 201 + заголовок `Location` | 400    |
-| PUT    | `/events/{id}` | 200, обновлённое событие | 400, 404 |
-| DELETE | `/events/{id}` | 204                      | 404      |
+| Метод  | Путь           | Успех                                        | Ошибки   |
+|--------|----------------|----------------------------------------------|----------|
+| GET    | `/events`      | 200, `data` — массив событий                 | —        |
+| GET    | `/events/{id}` | 200, `data` — событие                        | 404      |
+| POST   | `/events`      | 201 + `Location`, `data` — созданное событие | 400      |
+| PUT    | `/events/{id}` | 200, `data` — обновлённое событие            | 400, 404 |
+| DELETE | `/events/{id}` | 204, тело пустое                             | 404      |
 
 Регистр пути не важен: `/events` и `/Events` — один маршрут.
+
+## Формат ответа
+
+Тело обёрнуто в конверт `ApiResult` (`Content-Type: application/json; charset=utf-8`).
+Пример — ответ `GET /events`:
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "title": "Demo",
+      "description": "d",
+      "startAt": "2026-01-10T10:00:00Z",
+      "endAt": "2026-01-10T12:00:00Z"
+    }
+  ],
+  "success": true,
+  "statusCode": 200,
+  "timestamp": "2026-01-10T12:00:00.1234567Z",
+  "message": ""
+}
+```
+
+| Поле         | Тип            | Примечание                                                     |
+|--------------|----------------|----------------------------------------------------------------|
+| `data`       | объект, массив | полезная нагрузка; в ответах без данных поле отсутствует        |
+| `success`    | bool           | `true` для 2xx, `false` для ошибок                              |
+| `statusCode` | int            | дублирует HTTP-статус                                           |
+| `timestamp`  | DateTime (UTC) | момент формирования ответа                                      |
+| `message`    | string         | текст ошибки, при успехе — пустая строка                        |
+
+Два исключения: `204 No Content` приходит с пустым телом, без конверта;
+ответ `Fail` без данных (например, `404`) поля `data` не содержит вовсе —
+`{"success":false,"statusCode":404,"timestamp":"...","message":"Событие с ID 42 не найдено"}`.
 
 ## Модель события
 
@@ -65,7 +100,28 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project event-management-edu --n
 | `startAt`     | DateTime | да          |                            |
 | `endAt`       | DateTime | да          | строго позже `startAt`     |
 
-Нарушение правил → `400` с `application/problem+json`, список полей в `errors`.
+Нарушение правил модели → `400` в том же конверте: `success = false`,
+`message = "One or more validation errors occurred."`, а `data` — объект,
+где ключ — имя поля, значение — массив сообщений:
+
+```json
+{
+  "data": { "Title": ["Title is required"] },
+  "success": false,
+  "statusCode": 400,
+  "timestamp": "2026-01-10T12:00:00.1234567Z",
+  "message": "One or more validation errors occurred."
+}
+```
+
+Так же отвечают неразбираемое тело (`data` с ключом `$`) и нечисловой `id`
+в пути (`data` с ключом `id`). Для отсутствующего события — `404` с `message`
+вида `Событие с ID 42 не найдено` и без поля `data`.
+
+Исключение — ошибки, которые отдаёт сам `[ApiController]` до вызова
+контроллера: например, `415 Unsupported Media Type` при пустом теле или
+неподдерживаемом `Content-Type`. Они приходят в формате
+`application/problem+json` с полями `type`, `title`, `status`, `traceId`.
 
 ## Пример
 
@@ -78,5 +134,17 @@ curl -X POST http://localhost:5176/events \
 Ответ `201 Created`, заголовок `Location: http://localhost:5176/events/1`:
 
 ```json
-{"id":1,"title":"Demo","description":"d","startAt":"2026-01-10T10:00:00Z","endAt":"2026-01-10T12:00:00Z"}
+{
+  "data": {
+    "id": 1,
+    "title": "Demo",
+    "description": "d",
+    "startAt": "2026-01-10T10:00:00Z",
+    "endAt": "2026-01-10T12:00:00Z"
+  },
+  "success": true,
+  "statusCode": 201,
+  "timestamp": "2026-01-10T12:00:00.1234567Z",
+  "message": ""
+}
 ```
